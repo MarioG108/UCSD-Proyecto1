@@ -9,6 +9,7 @@ import { Avatar, Icon, LOGO } from "@/components/app/shared";
 import { Login } from "@/components/app/Login";
 import { ALL_BRANCHES, BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
 import { PodPanel } from "@/components/app/Pod";
+import { MaintenanceView } from "@/components/app/Maintenance";
 import { CrewsView, NoveltiesView, PodListView, RoutesView } from "@/components/app/Views";
 
 export const Route = createFileRoute("/")({
@@ -39,13 +40,14 @@ const OTD_BY_BRANCH: Record<string, number> = {
   "Sucursal Villa Mella": 92.2,
 };
 
-type View = "dashboard" | "routes" | "crews" | "novelties" | "pod";
+type View = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
 const NAV: { view: View; icon: string; label: string }[] = [
   { view: "dashboard", icon: "dashboard", label: "Dashboard (Overview)" },
   { view: "routes", icon: "local_shipping", label: "Rutas Activas" },
   { view: "crews", icon: "group", label: "Cuadrillas" },
   { view: "novelties", icon: "warning", label: "Novedades" },
   { view: "pod", icon: "fact_check", label: "Proof of Delivery (POD)" },
+  { view: "maintenance", icon: "settings", label: "Mantenimiento" },
 ];
 
 function App() {
@@ -167,7 +169,7 @@ function Shell({
             <div className="truncate text-[13px] font-semibold">Grupo Ramos C. por A.</div>
           </div>
           <nav data-tour="nav" className="flex flex-col gap-1 p-3">
-            {NAV.map((n) => {
+            {NAV.filter((n) => role === "admin" || n.view !== "maintenance").map((n) => {
               const active = view === n.view;
               const badge = n.view === "novelties" ? openNov.length : 0;
               return (
@@ -422,7 +424,7 @@ function Shell({
                 />
                 <div id="pod" data-tour="pod" className="scroll-mt-20 xl:col-span-5">
                   {order ? (
-                    <PodPanel key={order.id} order={order} role={role} />
+                    <PodPanel key={order.id} order={order} role={role} username={username} />
                   ) : (
                     <p className="text-muted-foreground">Selecciona un despacho.</p>
                   )}
@@ -444,6 +446,7 @@ function Shell({
           )}
           {!orders.isLoading && view === "novelties" && (
             <NoveltiesView
+              username={username}
               novelties={nov}
               orders={list}
               role={role}
@@ -451,6 +454,7 @@ function Shell({
               onOpen={openOrder}
             />
           )}
+          {view === "maintenance" && role === "admin" && <MaintenanceView query={query} />}
           {!orders.isLoading && view === "pod" && (
             <PodListView orders={list} query={query} onOpen={openOrder} />
           )}

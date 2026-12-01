@@ -25,6 +25,8 @@ export async function downloadPodPdf(o: Order) {
     ["Cliente", o.client],
     ["Cédula", o.customer_cedula],
     ["Dirección", o.address],
+    ["Referencia", o.address_reference || "—"],
+    ["Recibe", o.recipient_name || o.client],
     ["Teléfono", o.phone],
     ["Sucursal", o.branch],
     ["Cuadrilla", o.crew],

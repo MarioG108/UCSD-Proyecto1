@@ -1,6 +1,6 @@
 import type { DriveStep } from "driver.js";
 
-export type TourView = "dashboard" | "routes" | "crews" | "novelties" | "pod";
+export type TourView = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
 
 type Status = "completed" | "skipped";
 const key = (v: TourView) => `ls_tour_${v}`;
@@ -135,6 +135,20 @@ const STEPS: Record<TourView, DriveStep[]> = {
       popover: {
         title: "Gestión de novedades",
         description: "Abre la orden afectada. El administrador puede marcarlas como resueltas.",
+      },
+    },
+  ],
+  maintenance: [
+    {
+      element: sel("view-title"),
+      popover: { title: "Mantenimiento", description: "Administra transportistas y materiales." },
+    },
+    {
+      element: sel("view-content"),
+      popover: {
+        title: "Catálogos",
+        description:
+          "Crea, edita o desactiva registros. Los desactivados no se ofrecen en despachos nuevos.",
       },
     },
   ],
