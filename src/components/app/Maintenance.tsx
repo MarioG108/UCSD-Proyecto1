@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import {
   syncCarrierOnOpenOrders,
   useBranches,
+  useCategories,
+  useSaveCategory,
+  type Category,
   useSaveBranch,
   type Branch,
   useCarriers,
@@ -15,7 +18,6 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, Icon, Modal, btnGhost, btnPrimary, inputCls } from "./shared";
 import { Labeled } from "./DeliveryFields";
-import { CATEGORIES } from "./Monitor";
 import { UsersView } from "./Users";
 import { CompanySettings } from "./CompanySettings";
 import type { Session } from "@/lib/auth";
@@ -136,8 +138,11 @@ function CarrierForm({ row, onClose }: { row: Partial<Carrier>; onClose: () => v
 
 function MaterialForm({ row, onClose }: { row: Partial<Material>; onClose: () => void }) {
   const save = useSaveMaterial();
+  // Las inactivas no se ofrecen, salvo la que el material ya tiene.
+  const options = (useCategories().data ?? []).filter((c) => c.active || c.name === row.category);
   const [name, setName] = useState(row.name ?? "");
-  const [category, setCategory] = useState(row.category ?? CATEGORIES[0]!);
+  const [chosen, setCategory] = useState(row.category ?? "");
+  const category = chosen || (options[0]?.name ?? "");
   const [sku, setSku] = useState(row.sku ?? "");
   const [weight, setWeight] = useState(row.weight_kg?.toString() ?? "");
   const submit = (e: React.FormEvent) => {
@@ -177,12 +182,13 @@ function MaterialForm({ row, onClose }: { row: Partial<Material>; onClose: () =>
         </Labeled>
         <Labeled t="Categoría">
           <select
+            required
             className={inputCls}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {options.map((c) => (
+              <option key={c.id}>{c.name}</option>
             ))}
           </select>
         </Labeled>
@@ -260,9 +266,53 @@ function BranchForm({ row, onClose }: { row: Partial<Branch>; onClose: () => voi
   );
 }
 
+function CategoryForm({ row, onClose }: { row: Partial<Category>; onClose: () => void }) {
+  const save = useSaveCategory();
+  const [name, setName] = useState(row.name ?? "");
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save.mutate(
+      { id: row.id, name: name.trim() },
+      {
+        onSuccess: () => {
+          toast.success("Categoría guardada");
+          onClose();
+        },
+        onError: (err) => toast.error(errorText(err)),
+      },
+    );
+  };
+  return (
+    <Modal
+      title={row.id ? "Editar categoría" : "Nueva categoría"}
+      onClose={onClose}
+      confirmOutsideClose="Se perderán los cambios sin guardar."
+    >
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Labeled t="Nombre">
+          <input
+            required
+            pattern=".*\S.*"
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Labeled>
+        {row.id && (
+          <p className="text-[13px] text-muted-foreground">
+            Si cambia el nombre, se actualiza en sus materiales y despachos.
+          </p>
+        )}
+        <Actions onClose={onClose} busy={save.isPending} />
+      </form>
+    </Modal>
+  );
+}
+
 const TABS = [
   { id: "carriers", label: "Transportistas", add: "Nuevo transportista" },
   { id: "materials", label: "Materiales", add: "Nuevo material" },
+  { id: "categories", label: "Categorías", add: "Nueva categoría" },
   { id: "branches", label: "Sucursales", add: "Nueva sucursal" },
   { id: "users", label: "Usuarios", add: "" },
   { id: "company", label: "Empresa", add: "" },
@@ -271,6 +321,9 @@ type Tab = (typeof TABS)[number]["id"];
 
 export function MaintenanceView({ query, session }: { query: string; session: Session }) {
   const [tab, setTab] = useState<Tab>("carriers");
+  const categories = useCategories();
+  const saveCategory = useSaveCategory();
+  const [category, setCategory] = useState<Partial<Category> | null>(null);
   const branches = useBranches();
   const saveBranch = useSaveBranch();
   const [branch, setBranch] = useState<Partial<Branch> | null>(null);
@@ -287,11 +340,13 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
   const carrierRows = (carriers.data ?? []).filter((c) => match(c.crew, c.driver, c.vehicle));
   const materialRows = (materials.data ?? []).filter((m) => match(m.name, m.category, m.sku));
   const onError = (e: unknown) => toast.error(errorText(e));
+  const categoryRows = (categories.data ?? []).filter((c) => match(c.name));
   const branchRows = (branches.data ?? []).filter((b) => match(b.name, b.address));
-  const current = { carriers, materials, branches, users: null, company: null }[tab];
+  const current = { carriers, materials, categories, branches, users: null, company: null }[tab];
   const count = {
     carriers: carrierRows,
     materials: materialRows,
+    categories: categoryRows,
     branches: branchRows,
     users: [],
     company: [],
@@ -300,6 +355,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
     carriers: () => setCarrier({}),
     materials: () => setMaterial({}),
     branches: () => setBranch({}),
+    categories: () => setCategory({}),
     users: undefined,
     company: undefined,
   }[tab];
@@ -309,7 +365,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
       <div data-tour="view-title">
         <h1 className="text-xl font-bold tracking-tight">Mantenimiento</h1>
         <p className="font-mono text-[11px] text-muted-foreground">
-          Transportistas, materiales, sucursales, usuarios y empresa
+          Transportistas, materiales, categorías, sucursales, usuarios y empresa
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,6 +396,17 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
         )}
         {tab === "company" && <CompanySettings token={session.token} />}
         {tab === "users" && <UsersView session={session} query={query} />}
+        {tab === "categories" &&
+          categoryRows.map((c) => (
+            <Row
+              key={c.id}
+              title={c.name}
+              detail={`${(materials.data ?? []).filter((m) => m.category === c.name).length} materiales`}
+              active={c.active}
+              onEdit={() => setCategory(c)}
+              onToggle={() => saveCategory.mutate({ id: c.id, active: !c.active }, { onError })}
+            />
+          ))}
         {tab === "branches" &&
           branchRows.map((b) => (
             <Row
@@ -382,6 +449,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
         )}
       </div>
       {carrier && <CarrierForm row={carrier} onClose={() => setCarrier(null)} />}
+      {category && <CategoryForm row={category} onClose={() => setCategory(null)} />}
       {branch && <BranchForm row={branch} onClose={() => setBranch(null)} />}
       {material && <MaterialForm row={material} onClose={() => setMaterial(null)} />}
     </div>

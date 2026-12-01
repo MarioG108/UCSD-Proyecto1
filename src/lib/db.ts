@@ -252,7 +252,7 @@ type Draft<T> = { [K in keyof T]?: T[K] | undefined };
 
 // Inserta (sin id) o actualiza (con id) un registro de catálogo.
 function useSave<T extends { id?: number | undefined }>(
-  table: "carriers" | "materials" | "branches",
+  table: "carriers" | "materials" | "branches" | "categories",
 ) {
   const qc = useQueryClient();
   return useMutation({
@@ -264,8 +264,11 @@ function useSave<T extends { id?: number | undefined }>(
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [table] });
-      // Renombrar una sucursal cambia también sus despachos.
-      if (table === "branches") qc.invalidateQueries({ queryKey: ["orders"] });
+      // Renombrar una sucursal o categoría cambia también los registros que la usan.
+      if (table === "branches" || table === "categories") {
+        qc.invalidateQueries({ queryKey: ["orders"] });
+        qc.invalidateQueries({ queryKey: ["materials"] });
+      }
     },
   });
 }
@@ -338,3 +341,18 @@ export function useBranches() {
 }
 
 export const useSaveBranch = () => useSave<Draft<Branch>>("branches");
+
+export type Category = { id: number; name: string; active: boolean };
+
+export function useCategories() {
+  return useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("categories").select("*").order("name");
+      if (error) throw error;
+      return data as Category[];
+    },
+  });
+}
+
+export const useSaveCategory = () => useSave<Draft<Category>>("categories");
