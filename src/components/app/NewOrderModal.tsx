@@ -1,9 +1,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { useBranches, useCarriers, useCreateOrder, useMaterials, type Order } from "@/lib/db";
+import {
+  useBranches,
+  useCarriers,
+  useCategories,
+  useCreateOrder,
+  useMaterials,
+  type Order,
+} from "@/lib/db";
 import { Modal, btnGhost, btnPrimary, inputCls } from "./shared";
 import { DeliveryFields, EMPTY_DELIVERY, Labeled, toDelivery } from "./DeliveryFields";
-import { CATEGORIES } from "./Monitor";
 
 export function NewOrderModal({
   orders,
@@ -21,7 +27,11 @@ export function NewOrderModal({
   const branches = (useBranches().data ?? []).filter((b) => b.active);
   const [chosen, setBranch] = useState("");
   const branch = branches.some((b) => b.name === chosen) ? chosen : (branches[0]?.name ?? "");
-  const [category, setCategory] = useState(CATEGORIES[0]!);
+  const categories = (useCategories().data ?? []).filter((c) => c.active);
+  const [chosenCategory, setCategory] = useState("");
+  const category = categories.some((c) => c.name === chosenCategory)
+    ? chosenCategory
+    : (categories[0]?.name ?? "");
   const [carrierId, setCarrierId] = useState("");
   const [delivery, setDelivery] = useState(EMPTY_DELIVERY);
 
@@ -40,6 +50,10 @@ export function NewOrderModal({
     }
     if (!branch) {
       toast.error("No hay sucursales activas. Cree una en Mantenimiento.");
+      return;
+    }
+    if (!category) {
+      toast.error("No hay categorías activas. Cree una en Mantenimiento.");
       return;
     }
     const id = `#LS-${Math.max(98000, ...orders.map((o) => Number(o.id.replace(/\D/g, "")))) + 1}`;
@@ -83,8 +97,8 @@ export function NewOrderModal({
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+            {categories.map((c) => (
+              <option key={c.id}>{c.name}</option>
             ))}
           </select>
         </Labeled>
