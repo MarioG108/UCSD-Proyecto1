@@ -372,6 +372,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button
+              data-tour={`tab-${t.id}`}
               key={t.id}
               onClick={() => setTab(t.id)}
               className={tab === t.id ? btnPrimary : btnGhost}
@@ -381,7 +382,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
           ))}
         </div>
         {add && (
-          <button onClick={add} className={btnPrimary}>
+          <button data-tour="maint-add" onClick={add} className={btnPrimary}>
             <Icon name="add" className="text-[16px]" />
             {TABS.find((t) => t.id === tab)!.add}
           </button>

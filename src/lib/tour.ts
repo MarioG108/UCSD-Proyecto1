@@ -34,6 +34,13 @@ export function resetTours() {
 
 const sel = (name: string) => `[data-tour="${name}"]`;
 
+// Paso que abre una pestaña de Mantenimiento al resaltarla.
+const tabStep = (id: string, title: string, description: string): DriveStep => ({
+  element: sel(`tab-${id}`),
+  onHighlightStarted: (el) => (el as HTMLElement | undefined)?.click(),
+  popover: { title, description },
+});
+
 const STEPS: Record<TourView, DriveStep[]> = {
   dashboard: [
     {
@@ -158,17 +165,56 @@ const STEPS: Record<TourView, DriveStep[]> = {
       element: sel("view-title"),
       popover: {
         title: "Mantenimiento",
-        description: "Administra transportistas, materiales, sucursales y usuarios.",
+        description:
+          "Aquí se administran los datos que usa el resto del sistema. Solo lo ve el administrador. Recorreremos cada pestaña.",
+      },
+    },
+    tabStep(
+      "carriers",
+      "1. Transportistas",
+      "Cada cuadrilla con su chofer, auxiliar, vehículo y teléfono. Registre al menos una activa antes de crear despachos.",
+    ),
+    {
+      element: sel("maint-add"),
+      popover: {
+        title: "Agregar un registro",
+        description:
+          "1) Pulse este botón. 2) Complete el formulario. 3) Pulse «Guardar». El botón cambia según la pestaña abierta.",
       },
     },
     {
       element: sel("view-content"),
       popover: {
-        title: "Catálogos",
+        title: "Editar y desactivar",
         description:
-          "Crea, edita o desactiva registros. Los desactivados no se ofrecen en despachos nuevos.",
+          "«Editar» cambia los datos. «Desactivar» retira el registro sin borrarlo y «Activar» lo recupera. La búsqueda de arriba filtra la lista. Al editar una cuadrilla, cambian sus órdenes sin entregar; las entregadas no.",
       },
     },
+    tabStep(
+      "materials",
+      "2. Materiales",
+      "Artículos que se despachan: nombre, categoría, SKU y peso (opcionales). Los activos aparecen como sugerencias en «Nuevo despacho».",
+    ),
+    tabStep(
+      "categories",
+      "3. Categorías",
+      "Agrupan los materiales y sirven de filtro en el monitor. Al renombrar una, se actualizan sus materiales y despachos.",
+    ),
+    tabStep(
+      "branches",
+      "4. Sucursales",
+      "Nombre, dirección y teléfono. Alimentan el selector de sucursal. Al renombrar una, se actualizan sus despachos; una inactiva no se ofrece en despachos nuevos.",
+    ),
+    tabStep(
+      "users",
+      "5. Usuarios",
+      "Con «Nuevo usuario» defina usuario, nombre, contraseña (mínimo 4) y rol: Administrador o Usuario. Al editar, deje la contraseña vacía para no cambiarla. Desmarque «Cuenta activa» para impedir el acceso.",
+    ),
+    tabStep(
+      "company",
+      "6. Empresa",
+      "Nombre, subtítulo y logo (URL https) que se muestran en el acceso, el menú, la pestaña del navegador y el vale PDF. Pulse «Guardar» para aplicar.",
+    ),
   ],
   pod: [
     {
