@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { nextStatus, useUpdateStatus, type Order } from "@/lib/db";
+import { nextStatus, useCarriers, useOrderChanges, useUpdateStatus, type Order } from "@/lib/db";
+import { DeliveryEditModal } from "./DeliveryEditModal";
 import type { Role } from "@/lib/auth";
 import { Card, Icon, Modal, POD_PHOTO, StatusPill, btnGhost, btnPrimary } from "./shared";
 import { NoveltyModal } from "./Monitor";
@@ -15,6 +16,15 @@ function Field({ label, children, wide }: { label: string; children: ReactNode; 
   );
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  client: "Cliente",
+  customer_cedula: "Cédula",
+  phone: "Teléfono",
+  address: "Dirección",
+  recipient_name: "Recibe",
+  address_reference: "Referencia",
+};
+
 async function downloadVale(o: Order) {
   try {
     await downloadPodPdf(o);
@@ -24,7 +34,18 @@ async function downloadVale(o: Order) {
   }
 }
 
-export function PodPanel({ order, role }: { order: Order; role: Role }) {
+export function PodPanel({
+  order,
+  role,
+  username,
+}: {
+  order: Order;
+  role: Role;
+  username: string;
+}) {
+  const carrier = useCarriers().data?.find((c) => c.id === order.carrier_id);
+  const changes = useOrderChanges(order.id).data ?? [];
+  const [editing, setEditing] = useState(false);
   const delivered = order.status === "Entregado conforme";
   const update = useUpdateStatus();
   const [hd, setHd] = useState(false);
@@ -69,6 +90,12 @@ export function PodPanel({ order, role }: { order: Order; role: Role }) {
               Avanzar a «{next}»
             </button>
           )}
+          {role === "admin" && !delivered && (
+            <button onClick={() => setEditing(true)} className={btnGhost}>
+              <Icon name="edit_location" className="text-[14px]" />
+              Editar datos de entrega
+            </button>
+          )}
           {!delivered && order.status !== "Novedad en ruta" && (
             <button onClick={() => setReporting(true)} className={btnGhost}>
               <Icon name="report_problem" className="text-[14px]" />
@@ -94,6 +121,16 @@ export function PodPanel({ order, role }: { order: Order; role: Role }) {
             <Field label="Dirección de Entrega" wide>
               {order.address}
             </Field>
+            {order.address_reference && (
+              <Field label="Referencia" wide>
+                {order.address_reference}
+              </Field>
+            )}
+            {order.recipient_name && (
+              <Field label="Recibe" wide>
+                {order.recipient_name}
+              </Field>
+            )}
             <Field label="Teléfono de Contacto">
               <a
                 href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}
@@ -110,7 +147,8 @@ export function PodPanel({ order, role }: { order: Order; role: Role }) {
             <div className="col-span-2 rounded-md border border-border bg-surface-low p-2.5">
               <div className="label-caps text-muted-foreground">Transportista Asignado</div>
               <div className="mt-0.5 font-medium">
-                {order.crew} • Chofer: {order.driver} • Auxiliar: Miguel Vargas ({order.vehicle})
+                {order.crew} • Chofer: {order.driver} •{" "}
+                {carrier?.helper ? `Auxiliar: ${carrier.helper} ` : ""}({order.vehicle})
               </div>
             </div>
           </div>
@@ -219,7 +257,10 @@ export function PodPanel({ order, role }: { order: Order; role: Role }) {
               <div className="mt-2 flex flex-wrap justify-between gap-1 font-mono text-[11px] text-muted-foreground">
                 <span>Hash: SHA256-d7a8e1b...</span>
                 <span>
-                  Firmante: <strong className="text-foreground">{order.client}</strong>
+                  Firmante:{" "}
+                  <strong className="text-foreground">
+                    {order.recipient_name || order.client}
+                  </strong>
                 </span>
                 <span>Dispositivo: PDA Zebra TC57 (ID: ZEB-04)</span>
               </div>
@@ -253,6 +294,25 @@ export function PodPanel({ order, role }: { order: Order; role: Role }) {
           </button>
         </div>
       </div>
+      {changes.length > 0 && (
+        <div className="border-t border-border p-5">
+          <div className="label-caps mb-2 text-muted-foreground">Historial de cambios</div>
+          <ul className="flex flex-col gap-2 text-[13px]">
+            {changes.map((c) => (
+              <li key={c.id}>
+                <strong>{FIELD_LABELS[c.field] ?? c.field}:</strong> {c.old_value || "—"} →{" "}
+                {c.new_value || "—"}
+                <div className="font-mono text-[11px] text-muted-foreground">
+                  {c.changed_by} · {new Date(c.changed_at).toLocaleString("es-DO")} · {c.reason}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {editing && !delivered && (
+        <DeliveryEditModal order={order} username={username} onClose={() => setEditing(false)} />
+      )}
       {hd && (
         <Modal title="Evidencia fotográfica (HD)" onClose={() => setHd(false)}>
           <img src={POD_PHOTO} alt="Evidencia HD" className="w-full rounded-md" />

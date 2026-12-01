@@ -1,15 +1,17 @@
 import type { Order } from "./db";
+import { fetchSettings } from "./settings";
 
 export async function downloadPodPdf(o: Order) {
   const { jsPDF } = await import("jspdf");
+  const { company_name, subtitle } = await fetchSettings();
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 20;
   let y = 24;
 
-  doc.setFont("helvetica", "bold").setFontSize(18).text("La Sirena · Vale POD", left, y);
+  doc.setFont("helvetica", "bold").setFontSize(18).text(`${company_name} · Vale POD`, left, y);
   y += 7;
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(100);
-  doc.text("Control de Despachos · Grupo Ramos C. por A.", left, y);
+  doc.text(subtitle, left, y);
   doc.setDrawColor(200).line(left, y + 4, 190, y + 4);
   doc.setTextColor(0);
   y += 14;
@@ -25,6 +27,8 @@ export async function downloadPodPdf(o: Order) {
     ["Cliente", o.client],
     ["Cédula", o.customer_cedula],
     ["Dirección", o.address],
+    ["Referencia", o.address_reference || "—"],
+    ["Recibe", o.recipient_name || o.client],
     ["Teléfono", o.phone],
     ["Sucursal", o.branch],
     ["Cuadrilla", o.crew],
