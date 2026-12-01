@@ -5,6 +5,7 @@ import {
   STATUSES,
   useBranches,
   useCarriers,
+  useCategories,
   useReportNovelty,
   type Novelty,
   type Order,
@@ -116,26 +117,26 @@ export function KpiRow({
       <p className="label-caps col-span-full text-muted-foreground">Indicadores · {branch}</p>
       <Kpi
         title="Tasa de Puntualidad (OTD)"
-        value={`${otd}%`}
+        value={orders.length ? `${otd}%` : "—"}
         icon="schedule"
-        extra={<Delta icon="arrow_upward" v="+2.4%" />}
+        extra={orders.length ? <Delta icon="arrow_upward" v="+2.4%" /> : undefined}
       >
         <div className="mb-1.5 flex justify-between font-mono text-[11px] text-muted-foreground">
           <span>Meta Operativa: 92.0%</span>
           <span className="font-semibold text-foreground">vs sem. anterior</span>
         </div>
-        <Bar pct={otd} color="bg-primary" />
+        <Bar pct={orders.length ? otd : 0} color="bg-primary" />
       </Kpi>
       <Kpi
         title="Éxito en Primer Intento"
-        value={`${firstTry}%`}
+        value={closed ? `${firstTry}%` : "—"}
         icon="verified"
-        extra={<Delta icon="trending_up" v="+1.1%" />}
+        extra={closed ? <Delta icon="trending_up" v="+1.1%" /> : undefined}
       >
         <div className="mb-1.5 flex justify-between font-mono text-[11px] text-muted-foreground">
           <span>Meta Mensual: 85.0%</span>
           <span className="font-semibold text-success-ink">
-            {firstTry >= 85 ? "Superado" : "Bajo la meta"}
+            {!closed ? "Sin datos" : firstTry >= 85 ? "Superado" : "Bajo la meta"}
           </span>
         </div>
         <Bar pct={firstTry} color="bg-success" />
@@ -221,12 +222,6 @@ export const ALL_BRANCHES = "Todas las Sucursales";
 const ALL_STATUS = "Todos los Estados (6)";
 const ALL_CREWS = "Todas las cuadrillas";
 const ALL_CATS = "Todas las categorías";
-export const CATEGORIES = [
-  "Línea Blanca (Electro-Hogar)",
-  "Electrónica Menor",
-  "Muebles & Terraza",
-  "Supermercado Seco",
-];
 const PAGE = 6;
 
 export function matchesQuery(o: Order, query: string) {
@@ -263,6 +258,7 @@ export function Monitor({
   const branchNames = (useBranches().data ?? []).map((b) => b.name);
   const crewNames = (useCarriers().data ?? []).map((c) => c.crew);
   const [crew, setCrew] = useState(ALL_CREWS);
+  const categoryNames = (useCategories().data ?? []).map((c) => c.name);
   const [cat, setCat] = useState(ALL_CATS);
   const [status, setStatus] = useState(ALL_STATUS);
   const [page, setPage] = useState(1);
@@ -380,7 +376,7 @@ export function Monitor({
             label="Categoría Carga"
             value={cat}
             onChange={setCat}
-            options={[ALL_CATS, ...CATEGORIES]}
+            options={[ALL_CATS, ...categoryNames]}
           />
           <FilterSelect
             label="Cuadrilla"
@@ -547,8 +543,6 @@ export function Monitor({
           <span>
             Mostrando {rows.length} de {filtered.length} despachos
           </span>
-          <span>•</span>
-          <span>Capacidad de Flota Winston Churchill: 88% ocupada</span>
         </div>
         <div className="flex items-center gap-2">
           <button

@@ -342,3 +342,28 @@ begin
 end $$;
 revoke execute on function public.app_save_settings(uuid,text,text,text) from public;
 grant execute on function public.app_save_settings(uuid,text,text,text) to anon;
+
+-- ===== Catálogo de categorías =====
+create table public.categories (
+  id bigint generated always as identity primary key,
+  name text not null unique check (trim(name) <> ''),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.categories enable row level security;
+create policy "mvp anon select categories" on public.categories for select to anon using (true);
+create policy "mvp anon insert categories" on public.categories for insert to anon with check (true);
+create policy "mvp anon update categories" on public.categories for update to anon using (true) with check (true);
+revoke all on public.categories from anon, authenticated;
+grant select, insert, update on public.categories to anon;
+insert into public.categories (name)
+select unnest(array['Línea Blanca (Electro-Hogar)','Electrónica Menor','Muebles & Terraza','Supermercado Seco'])
+union select category from public.materials
+union select category from public.dispatch_orders;
+-- Renombrar una categoría actualiza sus materiales y despachos.
+alter table public.materials add constraint materials_category_fkey
+  foreign key (category) references public.categories(name) on update cascade;
+alter table public.dispatch_orders add constraint dispatch_orders_category_fkey
+  foreign key (category) references public.categories(name) on update cascade;
+create index materials_category_idx on public.materials(category);
+create index dispatch_orders_category_idx on public.dispatch_orders(category);
