@@ -99,7 +99,3 @@ Este MVP no está listo para datos reales:
 - **Login:** cambiar las contraseñas de `admin/admin` y `user/user`. El login propio (tabla privada con bcrypt) no limita intentos; para producción migrar a **Supabase Auth** con roles en `app_metadata`.
 - **RLS:** las políticas actuales dan acceso total al rol `anon` (cualquiera con la clave pública puede leer y modificar las tablas). Reemplazarlas por políticas basadas en `auth.uid()` y roles.
 - **Datos:** órdenes, clientes, teléfono (`809-220-1111`), ubicación, foto y firma son de ejemplo; el indicador de puntualidad es referencial.
-
-## Lovable
-
-El proyecto está conectado a [Lovable](https://lovable.dev): los commits en la rama conectada se sincronizan con el editor. Evite reescribir el historial ya publicado (force push, rebase, amend o squash).
