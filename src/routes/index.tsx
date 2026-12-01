@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import { useSession, type Session } from "@/lib/auth";
 import { resetTours, runTour } from "@/lib/tour";
+import { useSettings } from "@/lib/settings";
 import { useBranches, useNovelties, useOrders } from "@/lib/db";
-import { Avatar, Icon, LOGO } from "@/components/app/shared";
+import { Avatar, Icon } from "@/components/app/shared";
 import { Login } from "@/components/app/Login";
 import { ALL_BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
 import { PodPanel } from "@/components/app/Pod";
@@ -16,12 +17,12 @@ import { CrewsView, NoveltiesView, PodListView, RoutesView } from "@/components/
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard · La Sirena Control de Despachos" },
+      { title: "Control de Despachos" },
       {
         name: "description",
         content: "KPIs, monitor de despachos en vivo y expediente digital POD.",
       },
-      { property: "og:title", content: "Dashboard · La Sirena Control de Despachos" },
+      { property: "og:title", content: "Control de Despachos" },
       {
         property: "og:description",
         content: "KPIs, monitor de despachos en vivo y expediente digital POD.",
@@ -70,6 +71,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   const qc = useQueryClient();
   const orders = useOrders();
   const novelties = useNovelties();
+  const { settings } = useSettings();
   const branchNames = (useBranches().data ?? []).map((b) => b.name);
   const [view, setView] = useState<View>(role === "admin" ? "dashboard" : "monitor");
   const [menu, setMenu] = useState(false);
@@ -80,6 +82,10 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   const [profile, setProfile] = useState(false);
   const [focusNovelty, setFocusNovelty] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (settings.company_name) document.title = `${settings.company_name} · ${settings.subtitle}`;
+  }, [settings.company_name, settings.subtitle]);
 
   const list = orders.data ?? [];
   const nov = novelties.data ?? [];
@@ -147,20 +153,21 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
       >
         <div>
           <div className="flex h-16 items-center gap-2 border-b border-border px-5">
-            <img
-              src={LOGO}
-              alt=""
-              onError={(e) => (e.currentTarget.style.display = "none")}
-              className="h-8 w-auto rounded object-contain"
-            />
+            {settings.logo_url && (
+              <img
+                key={settings.logo_url}
+                src={settings.logo_url}
+                alt=""
+                onError={(e) => (e.currentTarget.style.display = "none")}
+                className="h-8 w-auto rounded object-contain"
+              />
+            )}
             <div className="min-w-0">
-              <div className="truncate text-base font-semibold text-primary-strong">La Sirena</div>
-              <div className="label-caps truncate text-muted-foreground">Control de Despachos</div>
+              <div className="truncate text-base font-semibold text-primary-strong">
+                {settings.company_name}
+              </div>
+              <div className="label-caps truncate text-muted-foreground">{settings.subtitle}</div>
             </div>
-          </div>
-          <div className="border-b border-border bg-surface-low px-5 py-2">
-            <div className="label-caps text-muted-foreground">División Logística</div>
-            <div className="truncate text-[13px] font-semibold">Grupo Ramos C. por A.</div>
           </div>
           <nav data-tour="nav" className="flex flex-col gap-1 p-3">
             {NAV.filter((n) => role === "admin" || !ADMIN_VIEWS.includes(n.view)).map((n) => {

@@ -319,3 +319,26 @@ alter table public.dispatch_orders
   add constraint dispatch_orders_branch_fkey foreign key (branch)
   references public.branches(name) on update cascade;
 create index dispatch_orders_branch_idx on public.dispatch_orders(branch);
+
+-- ===== Configuración de la empresa (una sola fila) =====
+create table public.app_settings (
+  id boolean primary key default true check (id),
+  company_name text not null check (trim(company_name) <> ''),
+  subtitle text not null default 'Control de Despachos',
+  logo_url text not null default '' check (logo_url = '' or logo_url ~ '^https://'),
+  updated_at timestamptz not null default now()
+);
+alter table public.app_settings enable row level security;
+create policy "mvp anon select settings" on public.app_settings for select to anon using (true);
+revoke all on public.app_settings from anon, authenticated;
+grant select on public.app_settings to anon;
+insert into public.app_settings (company_name) values ('Mi Empresa');
+create function public.app_save_settings(p_token uuid, p_company text, p_subtitle text, p_logo text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app_private.require_admin(p_token);
+  update public.app_settings set company_name = trim(p_company), subtitle = trim(p_subtitle),
+    logo_url = trim(p_logo), updated_at = now() where id;
+end $$;
+revoke execute on function public.app_save_settings(uuid,text,text,text) from public;
+grant execute on function public.app_save_settings(uuid,text,text,text) to anon;

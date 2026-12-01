@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { signIn, type Session } from "@/lib/auth";
-import { Icon, LOGO, btnPrimary, inputCls } from "./shared";
+import { Icon, btnPrimary, inputCls } from "./shared";
+import { useSettings } from "@/lib/settings";
 
 export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [username, setUsername] = useState("");
@@ -8,6 +9,7 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
   const [error, setError] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const { settings } = useSettings();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,15 +32,18 @@ export function Login({ onLogin }: { onLogin: (s: Session) => void }) {
         className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-card"
       >
         <div className="mb-5 flex items-center gap-3">
-          <img
-            src={LOGO}
-            alt=""
-            onError={(e) => (e.currentTarget.style.display = "none")}
-            className="h-10 w-auto rounded object-contain"
-          />
+          {settings.logo_url && (
+            <img
+              key={settings.logo_url}
+              src={settings.logo_url}
+              alt=""
+              onError={(e) => (e.currentTarget.style.display = "none")}
+              className="h-10 w-auto rounded object-contain"
+            />
+          )}
           <div>
-            <div className="text-lg font-semibold text-primary-strong">La Sirena</div>
-            <div className="label-caps text-muted-foreground">Control de Despachos</div>
+            <div className="text-lg font-semibold text-primary-strong">{settings.company_name}</div>
+            <div className="label-caps text-muted-foreground">{settings.subtitle}</div>
           </div>
         </div>
         <label className="mb-3 flex flex-col gap-1">

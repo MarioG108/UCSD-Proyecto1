@@ -23,7 +23,7 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 - **Expediente POD:** datos del destinatario y cuadrilla, ubicación, evidencia fotográfica y firma digital. La evidencia, la firma y la descarga del **vale en PDF** solo están disponibles cuando la orden está *Entregado conforme*.
 - **Despachos:** creación con sugerencias de artículos por categoría (admin) y avance de estado: En preparación → Asignado a ruta → En camino → En punto de entrega → Entregado conforme.
 - **Novedades:** reporte (con confirmación al cerrar el popup fuera del formulario) y resolución (admin).
-- **Mantenimiento** (admin): transportistas (cuadrillas), materiales, sucursales y usuarios; se desactivan, no se borran.
+- **Mantenimiento** (admin): transportistas (cuadrillas), materiales, sucursales, usuarios y **empresa** (nombre, subtítulo y logo); se desactivan, no se borran.
 - **Datos de entrega** (admin): corrección de cliente, cédula, teléfono, dirección, referencia y receptor mientras la orden no se haya entregado, con historial de cambios. La dirección pertenece al despacho, no al cliente.
 - **Vistas:** Rutas Activas, Cuadrillas, Novedades y POD.
 - **Notificaciones** (campana) y **tutoriales guiados** por pantalla ([Driver.js](https://driverjs.com)), cuyo estado «ya visto» se guarda en el dispositivo (`localStorage`, claves `ls_tour_*`).
@@ -61,7 +61,7 @@ bun run dev            # o: npm run dev  → http://localhost:5173
 
 ### Base de datos
 
-Tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD), `novelties` (incidencias), `carriers`, `materials`, `branches` y `order_changes` (auditoría). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
+Tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD), `novelties` (incidencias), `carriers`, `materials`, `branches`, `app_settings` y `order_changes` (auditoría). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
 
 ## Scripts
 

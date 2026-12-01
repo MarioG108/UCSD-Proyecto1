@@ -17,6 +17,7 @@ import { Card, Icon, Modal, btnGhost, btnPrimary, inputCls } from "./shared";
 import { Labeled } from "./DeliveryFields";
 import { CATEGORIES } from "./Monitor";
 import { UsersView } from "./Users";
+import { CompanySettings } from "./CompanySettings";
 import type { Session } from "@/lib/auth";
 
 const errorText = (e: unknown) =>
@@ -264,6 +265,7 @@ const TABS = [
   { id: "materials", label: "Materiales", add: "Nuevo material" },
   { id: "branches", label: "Sucursales", add: "Nueva sucursal" },
   { id: "users", label: "Usuarios", add: "" },
+  { id: "company", label: "Empresa", add: "" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -286,15 +288,20 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
   const materialRows = (materials.data ?? []).filter((m) => match(m.name, m.category, m.sku));
   const onError = (e: unknown) => toast.error(errorText(e));
   const branchRows = (branches.data ?? []).filter((b) => match(b.name, b.address));
-  const current = { carriers, materials, branches, users: null }[tab];
-  const count = { carriers: carrierRows, materials: materialRows, branches: branchRows, users: [] }[
-    tab
-  ].length;
+  const current = { carriers, materials, branches, users: null, company: null }[tab];
+  const count = {
+    carriers: carrierRows,
+    materials: materialRows,
+    branches: branchRows,
+    users: [],
+    company: [],
+  }[tab].length;
   const add = {
     carriers: () => setCarrier({}),
     materials: () => setMaterial({}),
     branches: () => setBranch({}),
     users: undefined,
+    company: undefined,
   }[tab];
 
   return (
@@ -302,7 +309,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
       <div data-tour="view-title">
         <h1 className="text-xl font-bold tracking-tight">Mantenimiento</h1>
         <p className="font-mono text-[11px] text-muted-foreground">
-          Transportistas, materiales, sucursales y usuarios
+          Transportistas, materiales, sucursales, usuarios y empresa
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -331,6 +338,7 @@ export function MaintenanceView({ query, session }: { query: string; session: Se
             No se pudo cargar el catálogo.
           </p>
         )}
+        {tab === "company" && <CompanySettings token={session.token} />}
         {tab === "users" && <UsersView session={session} query={query} />}
         {tab === "branches" &&
           branchRows.map((b) => (
