@@ -2,24 +2,27 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
-import { useSession, type Role } from "@/lib/auth";
+import { useSession, type Session } from "@/lib/auth";
 import { resetTours, runTour } from "@/lib/tour";
-import { useNovelties, useOrders } from "@/lib/db";
-import { Avatar, Icon, LOGO } from "@/components/app/shared";
+import { useSettings } from "@/lib/settings";
+import { useBranches, useNovelties, useOrders } from "@/lib/db";
+import { Avatar, Icon } from "@/components/app/shared";
 import { Login } from "@/components/app/Login";
-import { ALL_BRANCHES, BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
+import { ALL_BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
 import { PodPanel } from "@/components/app/Pod";
+import { DashboardCharts } from "@/components/app/DashboardCharts";
+import { MaintenanceView } from "@/components/app/Maintenance";
 import { CrewsView, NoveltiesView, PodListView, RoutesView } from "@/components/app/Views";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Dashboard · La Sirena Control de Despachos" },
+      { title: "Control de Despachos" },
       {
         name: "description",
         content: "KPIs, monitor de despachos en vivo y expediente digital POD.",
       },
-      { property: "og:title", content: "Dashboard · La Sirena Control de Despachos" },
+      { property: "og:title", content: "Control de Despachos" },
       {
         property: "og:description",
         content: "KPIs, monitor de despachos en vivo y expediente digital POD.",
@@ -39,14 +42,18 @@ const OTD_BY_BRANCH: Record<string, number> = {
   "Sucursal Villa Mella": 92.2,
 };
 
-type View = "dashboard" | "routes" | "crews" | "novelties" | "pod";
+type View = "dashboard" | "monitor" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
 const NAV: { view: View; icon: string; label: string }[] = [
   { view: "dashboard", icon: "dashboard", label: "Dashboard (Overview)" },
+  { view: "monitor", icon: "monitor_heart", label: "Despachos" },
   { view: "routes", icon: "local_shipping", label: "Rutas Activas" },
   { view: "crews", icon: "group", label: "Cuadrillas" },
   { view: "novelties", icon: "warning", label: "Novedades" },
   { view: "pod", icon: "fact_check", label: "Proof of Delivery (POD)" },
+  { view: "maintenance", icon: "settings", label: "Mantenimiento" },
 ];
+
+const ADMIN_VIEWS: View[] = ["dashboard", "maintenance"];
 
 function App() {
   const { session, ready, login, logout } = useSession();
@@ -54,28 +61,19 @@ function App() {
   return (
     <>
       <Toaster richColors position="top-right" />
-      {session ? (
-        <Shell username={session.username} role={session.role} onLogout={logout} />
-      ) : (
-        <Login onLogin={login} />
-      )}
+      {session ? <Shell session={session} onLogout={logout} /> : <Login onLogin={login} />}
     </>
   );
 }
 
-function Shell({
-  username,
-  role,
-  onLogout,
-}: {
-  username: string;
-  role: Role;
-  onLogout: () => void;
-}) {
+function Shell({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const { username, role } = session;
   const qc = useQueryClient();
   const orders = useOrders();
   const novelties = useNovelties();
-  const [view, setView] = useState<View>("dashboard");
+  const { settings } = useSettings();
+  const branchNames = (useBranches().data ?? []).map((b) => b.name);
+  const [view, setView] = useState<View>(role === "admin" ? "dashboard" : "monitor");
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
@@ -84,6 +82,10 @@ function Shell({
   const [profile, setProfile] = useState(false);
   const [focusNovelty, setFocusNovelty] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (settings.company_name) document.title = `${settings.company_name} · ${settings.subtitle}`;
+  }, [settings.company_name, settings.subtitle]);
 
   const list = orders.data ?? [];
   const nov = novelties.data ?? [];
@@ -124,7 +126,7 @@ function Shell({
   };
   const openOrder = (id: string) => {
     setSelected(id);
-    setView("dashboard");
+    setView("monitor");
     setMenu(false);
     setTimeout(() => document.getElementById("pod")?.scrollIntoView({ behavior: "smooth" }), 50);
   };
@@ -151,23 +153,24 @@ function Shell({
       >
         <div>
           <div className="flex h-16 items-center gap-2 border-b border-border px-5">
-            <img
-              src={LOGO}
-              alt=""
-              onError={(e) => (e.currentTarget.style.display = "none")}
-              className="h-8 w-auto rounded object-contain"
-            />
+            {settings.logo_url && (
+              <img
+                key={settings.logo_url}
+                src={settings.logo_url}
+                alt=""
+                onError={(e) => (e.currentTarget.style.display = "none")}
+                className="h-8 w-auto rounded object-contain"
+              />
+            )}
             <div className="min-w-0">
-              <div className="truncate text-base font-semibold text-primary-strong">La Sirena</div>
-              <div className="label-caps truncate text-muted-foreground">Control de Despachos</div>
+              <div className="truncate text-base font-semibold text-primary-strong">
+                {settings.company_name}
+              </div>
+              <div className="label-caps truncate text-muted-foreground">{settings.subtitle}</div>
             </div>
           </div>
-          <div className="border-b border-border bg-surface-low px-5 py-2">
-            <div className="label-caps text-muted-foreground">División Logística</div>
-            <div className="truncate text-[13px] font-semibold">Grupo Ramos C. por A.</div>
-          </div>
           <nav data-tour="nav" className="flex flex-col gap-1 p-3">
-            {NAV.map((n) => {
+            {NAV.filter((n) => role === "admin" || !ADMIN_VIEWS.includes(n.view)).map((n) => {
               const active = view === n.view;
               const badge = n.view === "novelties" ? openNov.length : 0;
               return (
@@ -234,11 +237,11 @@ function Shell({
                 value={branch}
                 onChange={(e) => {
                   setBranch(e.target.value);
-                  setView("dashboard");
+                  if (view !== "dashboard") setView("monitor");
                 }}
                 className="h-[38px] cursor-pointer appearance-none rounded-lg border border-border bg-surface-low pl-9 pr-8 font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                {[ALL_BRANCHES, ...BRANCHES].map((b) => (
+                {[ALL_BRANCHES, ...branchNames].map((b) => (
                   <option key={b}>{b}</option>
                 ))}
               </select>
@@ -397,7 +400,7 @@ function Shell({
             </div>
           )}
           {orders.isLoading && <p className="text-muted-foreground">Cargando despachos…</p>}
-          {!orders.isLoading && view === "dashboard" && (
+          {!orders.isLoading && view === "dashboard" && role === "admin" && (
             <>
               <KpiRow
                 orders={branchOrders}
@@ -407,6 +410,16 @@ function Shell({
                 onGoNovelties={() => go("novelties")}
                 onGoRoutes={() => go("routes")}
               />
+              <DashboardCharts
+                orders={branchOrders}
+                novelties={branchNov}
+                branch={branch}
+                otd={OTD_BY_BRANCH[branch] ?? 94.2}
+              />
+            </>
+          )}
+          {!orders.isLoading && view === "monitor" && (
+            <>
               <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
                 <Monitor
                   orders={list}
@@ -422,7 +435,7 @@ function Shell({
                 />
                 <div id="pod" data-tour="pod" className="scroll-mt-20 xl:col-span-5">
                   {order ? (
-                    <PodPanel key={order.id} order={order} role={role} />
+                    <PodPanel key={order.id} order={order} role={role} username={username} />
                   ) : (
                     <p className="text-muted-foreground">Selecciona un despacho.</p>
                   )}
@@ -438,18 +451,22 @@ function Shell({
               orders={list}
               onOpenCrew={(driver) => {
                 setQuery(driver);
-                go("dashboard");
+                go("monitor");
               }}
             />
           )}
           {!orders.isLoading && view === "novelties" && (
             <NoveltiesView
+              username={username}
               novelties={nov}
               orders={list}
               role={role}
               focus={focusNovelty}
               onOpen={openOrder}
             />
+          )}
+          {view === "maintenance" && role === "admin" && (
+            <MaintenanceView query={query} session={session} />
           )}
           {!orders.isLoading && view === "pod" && (
             <PodListView orders={list} query={query} onOpen={openOrder} />

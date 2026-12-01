@@ -16,11 +16,15 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 
 ## Funcionalidades
 
-- **Login** simple con dos roles (sesión recordada en el navegador).
-- **Dashboard:** 4 KPIs calculados desde la base de datos y filtrados por sucursal (la puntualidad es un valor referencial), monitor con filtros (sucursal, categoría, estado), búsqueda (`Ctrl + K`) y paginación.
+- **Login** con dos roles, validado en la base de datos (sesión de 7 días).
+- **Usuarios** (en Mantenimiento): crear, editar, cambiar contraseña y desactivar cuentas.
+- **Dashboard** (solo admin): 4 KPIs calculados desde la base de datos y filtrados por sucursal (la puntualidad es un valor referencial), gráficos por estado, sucursal, cuadrilla y tipo de novedad, y **exportación a Excel**.
+- **Despachos:** monitor con filtros (sucursal, categoría, cuadrilla, estado), búsqueda (`Ctrl + K`) y paginación.
 - **Expediente POD:** datos del destinatario y cuadrilla, ubicación, evidencia fotográfica y firma digital. La evidencia, la firma y la descarga del **vale en PDF** solo están disponibles cuando la orden está *Entregado conforme*.
 - **Despachos:** creación con sugerencias de artículos por categoría (admin) y avance de estado: En preparación → Asignado a ruta → En camino → En punto de entrega → Entregado conforme.
 - **Novedades:** reporte (con confirmación al cerrar el popup fuera del formulario) y resolución (admin).
+- **Mantenimiento** (admin): transportistas (cuadrillas), materiales, sucursales, usuarios y **empresa** (nombre, subtítulo y logo); se desactivan, no se borran.
+- **Datos de entrega** (admin): corrección de cliente, cédula, teléfono, dirección, referencia y receptor mientras la orden no se haya entregado, con historial de cambios. La dirección pertenece al despacho, no al cliente.
 - **Vistas:** Rutas Activas, Cuadrillas, Novedades y POD.
 - **Notificaciones** (campana) y **tutoriales guiados** por pantalla ([Driver.js](https://driverjs.com)), cuyo estado «ya visto» se guarda en el dispositivo (`localStorage`, claves `ls_tour_*`).
 
@@ -29,7 +33,7 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 - [TanStack Start](https://tanstack.com/start) + React 19 + TypeScript, desplegado en Vercel
 - Tailwind CSS 4 y componentes shadcn/ui
 - [Supabase](https://supabase.com) (Postgres) con `@supabase/supabase-js`, y TanStack Query para los datos
-- `jspdf` (vale POD en PDF) y `driver.js` (tutoriales)
+- `write-excel-file` (exportación a Excel), `jspdf` (vale POD en PDF) y `driver.js` (tutoriales)
 - Vitest para pruebas
 
 ## Puesta en marcha
@@ -57,7 +61,7 @@ bun run dev            # o: npm run dev  → http://localhost:5173
 
 ### Base de datos
 
-Dos tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD) y `novelties` (incidencias, con FK a la orden). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
+Tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD), `novelties` (incidencias), `carriers`, `materials`, `branches`, `app_settings` y `order_changes` (auditoría). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
 
 ## Scripts
 
@@ -78,7 +82,7 @@ src/
   components/app/         # Login, Monitor (KPIs, tabla, modales), Pod, Views, shared
   components/ui/          # Componentes shadcn/ui
   lib/
-    auth.ts               # Login de demostración y sesión
+    auth.ts               # Login contra la base y sesión
     db.ts                 # Consultas y mutaciones (TanStack Query + Supabase)
     supabase.ts           # Cliente de Supabase
     pod-pdf.ts            # Generación del vale POD en PDF
@@ -92,7 +96,7 @@ docs/
 
 Este MVP no está listo para datos reales:
 
-- **Login:** `admin/admin` y `user/user` se validan en el navegador. Migrar a **Supabase Auth** con roles en `app_metadata`.
+- **Login:** cambiar las contraseñas de `admin/admin` y `user/user`. El login propio (tabla privada con bcrypt) no limita intentos; para producción migrar a **Supabase Auth** con roles en `app_metadata`.
 - **RLS:** las políticas actuales dan acceso total al rol `anon` (cualquiera con la clave pública puede leer y modificar las tablas). Reemplazarlas por políticas basadas en `auth.uid()` y roles.
 - **Datos:** órdenes, clientes, teléfono (`809-220-1111`), ubicación, foto y firma son de ejemplo; el indicador de puntualidad es referencial.
 

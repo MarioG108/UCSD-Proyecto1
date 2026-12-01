@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Status } from "@/lib/db";
 
-export const LOGO =
-  "https://lh3.googleusercontent.com/aida/AEtjO1WhHkUth_oVgfeK6GnGobf4GUb_cVFNDmd7-yYdkixMvmyctg2tgsXmsumyhkJQlCIoiKeOQtYViEK6kc2VKYgjl8ZayaeT7nd6XHzRgtistObOyd-zNFwRLA-qSkgEuWXVjx0wnw1hRZ4z555iakzd1YWPnEbrdOqKKe06CTQF1TUlsoQcyhUa2YwE7YfN6LsXl9tkJENA4lPXGYPD-0wpB1CBpQh4HLpDhtnuI64YaA";
 export const POD_PHOTO =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuCH0axjgGThEnFu8kti7OJAZoOm9W_CwA2-4jKjJpnZ9CCF7Olprzhj1Ghj2eou4DtNpqyxbkAlCSFz76xMKA2pcFoJ28-2WFr0E4-Lc9n-tOJUurQPyFYPGYatqnSvepfAAijbO4hfSgGhwfhys3Q1k-rqB8VTnC4udm0jWb-F3k8esLzhhhV5AY5nYKkoS3cwCNGSbtDZQwA8QcTbu5dgajWFSME93dcsM3_kHzhn";
 

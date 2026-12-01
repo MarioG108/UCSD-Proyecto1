@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { toast } from "sonner";
-import { useResolveNovelty, type Novelty, type Order } from "@/lib/db";
+import { useCarriers, useResolveNovelty, type Novelty, type Order } from "@/lib/db";
 import type { Role } from "@/lib/auth";
 import { Card, Icon, StatusPill, btnGhost, btnPrimary } from "./shared";
-import { CREWS, matchesQuery } from "./Monitor";
+import { matchesQuery } from "./Monitor";
+import { DeliveryEditModal } from "./DeliveryEditModal";
 
 function Title({ icon, title, sub }: { icon: string; title: string; sub: string }) {
   return (
@@ -33,7 +35,10 @@ export function RoutesView({
   return (
     <div className="flex flex-col gap-4">
       <Title icon="local_shipping" title="Rutas Activas" sub={`${rows.length} despachos en ruta`} />
-      <div data-tour="view-content" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        data-tour="view-content"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+      >
         {rows.map((o) => (
           <Card key={o.id} className="flex flex-col gap-3 p-4">
             <div className="flex items-start justify-between gap-2">
@@ -74,12 +79,16 @@ export function CrewsView({
   orders: Order[];
   onOpenCrew: (crew: string) => void;
 }) {
+  const crews = (useCarriers().data ?? []).filter((c) => c.active);
   return (
     <div className="flex flex-col gap-4">
-      <Title icon="group" title="Cuadrillas" sub={`${CREWS.length} cuadrillas operativas`} />
-      <div data-tour="view-content" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {CREWS.map((c) => {
-          const mine = orders.filter((o) => o.crew === c.crew);
+      <Title icon="group" title="Cuadrillas" sub={`${crews.length} cuadrillas operativas`} />
+      <div
+        data-tour="view-content"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+      >
+        {crews.map((c) => {
+          const mine = orders.filter((o) => o.carrier_id === c.id);
           const active = mine.filter((o) => ACTIVE.includes(o.status)).length;
           const done = mine.filter((o) => o.status === "Entregado conforme").length;
           const issues = mine.filter((o) => o.status === "Novedad en ruta").length;
@@ -122,16 +131,19 @@ export function NoveltiesView({
   novelties,
   orders,
   role,
+  username,
   focus,
   onOpen,
 }: {
   novelties: Novelty[];
   orders: Order[];
   role: Role;
+  username: string;
   focus: string | null;
   onOpen: (id: string) => void;
 }) {
   const resolve = useResolveNovelty();
+  const [fixing, setFixing] = useState<{ order: Order; noveltyId: string } | null>(null);
   const open = novelties.filter((n) => !n.resolved);
   const closed = novelties.filter((n) => n.resolved);
   const row = (n: Novelty) => {
@@ -159,6 +171,16 @@ export function NoveltiesView({
               Ver orden
             </button>
           )}
+          {o &&
+            !n.resolved &&
+            role === "admin" &&
+            n.type === "Dirección errónea" &&
+            o.status !== "Entregado conforme" && (
+              <button onClick={() => setFixing({ order: o, noveltyId: n.id })} className={btnGhost}>
+                <Icon name="edit_location" className="text-[14px]" />
+                Corregir dirección
+              </button>
+            )}
           {!n.resolved && role === "admin" && (
             <button
               disabled={resolve.isPending}
@@ -208,6 +230,9 @@ export function NoveltiesView({
           <div className="flex flex-col gap-3">{closed.map(row)}</div>
         </>
       )}
+      {fixing && (
+        <DeliveryEditModal {...fixing} username={username} onClose={() => setFixing(null)} />
+      )}
     </div>
   );
 }
@@ -229,7 +254,10 @@ export function PodListView({
         title="Proof of Delivery (POD)"
         sub={`${rows.length} expedientes verificados`}
       />
-      <div data-tour="view-content" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        data-tour="view-content"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+      >
         {rows.map((o) => (
           <Card key={o.id} className="flex flex-col gap-2 p-4">
             <div className="flex items-center justify-between">
