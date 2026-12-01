@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { NOVELTY_TYPES, STATUSES, useReportNovelty, type Novelty, type Order } from "@/lib/db";
+import {
+  NOVELTY_TYPES,
+  STATUSES,
+  useBranches,
+  useCarriers,
+  useReportNovelty,
+  type Novelty,
+  type Order,
+} from "@/lib/db";
 import type { Role } from "@/lib/auth";
 import {
   Card,
@@ -211,13 +219,8 @@ function FilterSelect({
 
 export const ALL_BRANCHES = "Todas las Sucursales";
 const ALL_STATUS = "Todos los Estados (6)";
+const ALL_CREWS = "Todas las cuadrillas";
 const ALL_CATS = "Todas las categorías";
-export const BRANCHES = [
-  "Sucursal Churchill",
-  "Sucursal Luperón",
-  "Sucursal San Isidro",
-  "Sucursal Villa Mella",
-];
 export const CATEGORIES = [
   "Línea Blanca (Electro-Hogar)",
   "Electrónica Menor",
@@ -257,6 +260,9 @@ export function Monitor({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const branchNames = (useBranches().data ?? []).map((b) => b.name);
+  const crewNames = (useCarriers().data ?? []).map((c) => c.crew);
+  const [crew, setCrew] = useState(ALL_CREWS);
   const [cat, setCat] = useState(ALL_CATS);
   const [status, setStatus] = useState(ALL_STATUS);
   const [page, setPage] = useState(1);
@@ -271,7 +277,7 @@ export function Monitor({
   useEffect(() => {
     if (!refreshing) setUpdated(Date.now());
   }, [refreshing]);
-  useEffect(() => setPage(1), [branch, cat, status, query]);
+  useEffect(() => setPage(1), [branch, cat, crew, status, query]);
 
   const filtered = useMemo(
     () =>
@@ -279,10 +285,11 @@ export function Monitor({
         (o) =>
           (branch === ALL_BRANCHES || o.branch === branch) &&
           (cat === ALL_CATS || o.category === cat) &&
+          (crew === ALL_CREWS || o.crew === crew) &&
           (status === ALL_STATUS || o.status === status) &&
           matchesQuery(o, query),
       ),
-    [orders, branch, cat, status, query],
+    [orders, branch, cat, crew, status, query],
   );
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
@@ -362,18 +369,24 @@ export function Monitor({
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
           <FilterSelect
             label="Sucursal Despacho"
             value={branch}
             onChange={onBranch}
-            options={[ALL_BRANCHES, ...BRANCHES]}
+            options={[ALL_BRANCHES, ...branchNames]}
           />
           <FilterSelect
             label="Categoría Carga"
             value={cat}
             onChange={setCat}
             options={[ALL_CATS, ...CATEGORIES]}
+          />
+          <FilterSelect
+            label="Cuadrilla"
+            value={crew}
+            onChange={setCrew}
+            options={[ALL_CREWS, ...crewNames]}
           />
           <FilterSelect
             label="Estado de Despacho"

@@ -251,7 +251,9 @@ export function useOrderChanges(orderId: string) {
 type Draft<T> = { [K in keyof T]?: T[K] | undefined };
 
 // Inserta (sin id) o actualiza (con id) un registro de catálogo.
-function useSave<T extends { id?: number | undefined }>(table: "carriers" | "materials") {
+function useSave<T extends { id?: number | undefined }>(
+  table: "carriers" | "materials" | "branches",
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...row }: T) =>
@@ -260,7 +262,11 @@ function useSave<T extends { id?: number | undefined }>(table: "carriers" | "mat
           ? await supabase.from(table).update(row).eq("id", id)
           : await supabase.from(table).insert(row),
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [table] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [table] });
+      // Renombrar una sucursal cambia también sus despachos.
+      if (table === "branches") qc.invalidateQueries({ queryKey: ["orders"] });
+    },
   });
 }
 
@@ -311,3 +317,24 @@ export function useUpdateDelivery() {
     },
   });
 }
+
+export type Branch = {
+  id: number;
+  name: string;
+  address: string;
+  phone: string;
+  active: boolean;
+};
+
+export function useBranches() {
+  return useQuery({
+    queryKey: ["branches"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("branches").select("*").order("name");
+      if (error) throw error;
+      return data as Branch[];
+    },
+  });
+}
+
+export const useSaveBranch = () => useSave<Draft<Branch>>("branches");

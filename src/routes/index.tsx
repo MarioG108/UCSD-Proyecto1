@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import { useSession, type Session } from "@/lib/auth";
 import { resetTours, runTour } from "@/lib/tour";
-import { useNovelties, useOrders } from "@/lib/db";
+import { useBranches, useNovelties, useOrders } from "@/lib/db";
 import { Avatar, Icon, LOGO } from "@/components/app/shared";
 import { Login } from "@/components/app/Login";
-import { ALL_BRANCHES, BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
+import { ALL_BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
 import { PodPanel } from "@/components/app/Pod";
+import { DashboardCharts } from "@/components/app/DashboardCharts";
 import { MaintenanceView } from "@/components/app/Maintenance";
-import { UsersView } from "@/components/app/Users";
 import { CrewsView, NoveltiesView, PodListView, RoutesView } from "@/components/app/Views";
 
 export const Route = createFileRoute("/")({
@@ -41,16 +41,18 @@ const OTD_BY_BRANCH: Record<string, number> = {
   "Sucursal Villa Mella": 92.2,
 };
 
-type View = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance" | "users";
+type View = "dashboard" | "monitor" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
 const NAV: { view: View; icon: string; label: string }[] = [
   { view: "dashboard", icon: "dashboard", label: "Dashboard (Overview)" },
+  { view: "monitor", icon: "monitor_heart", label: "Despachos" },
   { view: "routes", icon: "local_shipping", label: "Rutas Activas" },
   { view: "crews", icon: "group", label: "Cuadrillas" },
   { view: "novelties", icon: "warning", label: "Novedades" },
   { view: "pod", icon: "fact_check", label: "Proof of Delivery (POD)" },
   { view: "maintenance", icon: "settings", label: "Mantenimiento" },
-  { view: "users", icon: "manage_accounts", label: "Usuarios" },
 ];
+
+const ADMIN_VIEWS: View[] = ["dashboard", "maintenance"];
 
 function App() {
   const { session, ready, login, logout } = useSession();
@@ -68,7 +70,8 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   const qc = useQueryClient();
   const orders = useOrders();
   const novelties = useNovelties();
-  const [view, setView] = useState<View>("dashboard");
+  const branchNames = (useBranches().data ?? []).map((b) => b.name);
+  const [view, setView] = useState<View>(role === "admin" ? "dashboard" : "monitor");
   const [menu, setMenu] = useState(false);
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
@@ -117,7 +120,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
   };
   const openOrder = (id: string) => {
     setSelected(id);
-    setView("dashboard");
+    setView("monitor");
     setMenu(false);
     setTimeout(() => document.getElementById("pod")?.scrollIntoView({ behavior: "smooth" }), 50);
   };
@@ -160,9 +163,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
             <div className="truncate text-[13px] font-semibold">Grupo Ramos C. por A.</div>
           </div>
           <nav data-tour="nav" className="flex flex-col gap-1 p-3">
-            {NAV.filter(
-              (n) => role === "admin" || (n.view !== "maintenance" && n.view !== "users"),
-            ).map((n) => {
+            {NAV.filter((n) => role === "admin" || !ADMIN_VIEWS.includes(n.view)).map((n) => {
               const active = view === n.view;
               const badge = n.view === "novelties" ? openNov.length : 0;
               return (
@@ -229,11 +230,11 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
                 value={branch}
                 onChange={(e) => {
                   setBranch(e.target.value);
-                  setView("dashboard");
+                  if (view !== "dashboard") setView("monitor");
                 }}
                 className="h-[38px] cursor-pointer appearance-none rounded-lg border border-border bg-surface-low pl-9 pr-8 font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                {[ALL_BRANCHES, ...BRANCHES].map((b) => (
+                {[ALL_BRANCHES, ...branchNames].map((b) => (
                   <option key={b}>{b}</option>
                 ))}
               </select>
@@ -392,7 +393,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
             </div>
           )}
           {orders.isLoading && <p className="text-muted-foreground">Cargando despachos…</p>}
-          {!orders.isLoading && view === "dashboard" && (
+          {!orders.isLoading && view === "dashboard" && role === "admin" && (
             <>
               <KpiRow
                 orders={branchOrders}
@@ -402,6 +403,16 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
                 onGoNovelties={() => go("novelties")}
                 onGoRoutes={() => go("routes")}
               />
+              <DashboardCharts
+                orders={branchOrders}
+                novelties={branchNov}
+                branch={branch}
+                otd={OTD_BY_BRANCH[branch] ?? 94.2}
+              />
+            </>
+          )}
+          {!orders.isLoading && view === "monitor" && (
+            <>
               <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
                 <Monitor
                   orders={list}
@@ -433,7 +444,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
               orders={list}
               onOpenCrew={(driver) => {
                 setQuery(driver);
-                go("dashboard");
+                go("monitor");
               }}
             />
           )}
@@ -447,8 +458,9 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
               onOpen={openOrder}
             />
           )}
-          {view === "maintenance" && role === "admin" && <MaintenanceView query={query} />}
-          {view === "users" && role === "admin" && <UsersView session={session} query={query} />}
+          {view === "maintenance" && role === "admin" && (
+            <MaintenanceView query={query} session={session} />
+          )}
           {!orders.isLoading && view === "pod" && (
             <PodListView orders={list} query={query} onOpen={openOrder} />
           )}

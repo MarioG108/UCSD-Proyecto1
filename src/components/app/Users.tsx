@@ -153,17 +153,13 @@ export function UsersView({ session, query }: { session: Session; query: string 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div data-tour="view-title">
-          <h1 className="text-xl font-bold tracking-tight">Usuarios</h1>
-          <p className="font-mono text-[11px] text-muted-foreground">Cuentas de acceso y roles</p>
-        </div>
+      <div className="flex justify-end">
         <button onClick={() => setEditing(NEW_USER)} className={btnPrimary}>
           <Icon name="person_add" className="text-[16px]" />
           Nuevo usuario
         </button>
       </div>
-      <div data-tour="view-content" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {users.isLoading && <p className="text-muted-foreground">Cargando…</p>}
         {users.isError && (
           <p role="alert" className="text-warning-ink">

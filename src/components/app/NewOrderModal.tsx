@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { useCarriers, useCreateOrder, useMaterials, type Order } from "@/lib/db";
+import { useBranches, useCarriers, useCreateOrder, useMaterials, type Order } from "@/lib/db";
 import { Modal, btnGhost, btnPrimary, inputCls } from "./shared";
 import { DeliveryFields, EMPTY_DELIVERY, Labeled, toDelivery } from "./DeliveryFields";
-import { BRANCHES, CATEGORIES } from "./Monitor";
+import { CATEGORIES } from "./Monitor";
 
 export function NewOrderModal({
   orders,
@@ -18,7 +18,9 @@ export function NewOrderModal({
   const carriers = (useCarriers().data ?? []).filter((c) => c.active);
   const materials = (useMaterials().data ?? []).filter((m) => m.active);
   const [item, setItem] = useState("");
-  const [branch, setBranch] = useState(BRANCHES[0]!);
+  const branches = (useBranches().data ?? []).filter((b) => b.active);
+  const [chosen, setBranch] = useState("");
+  const branch = branches.some((b) => b.name === chosen) ? chosen : (branches[0]?.name ?? "");
   const [category, setCategory] = useState(CATEGORIES[0]!);
   const [carrierId, setCarrierId] = useState("");
   const [delivery, setDelivery] = useState(EMPTY_DELIVERY);
@@ -34,6 +36,10 @@ export function NewOrderModal({
     e.preventDefault();
     if (!carrier) {
       toast.error("No hay cuadrillas activas. Cree una en Mantenimiento.");
+      return;
+    }
+    if (!branch) {
+      toast.error("No hay sucursales activas. Cree una en Mantenimiento.");
       return;
     }
     const id = `#LS-${Math.max(98000, ...orders.map((o) => Number(o.id.replace(/\D/g, "")))) + 1}`;
@@ -117,8 +123,8 @@ export function NewOrderModal({
         <div className="grid grid-cols-2 gap-3">
           <Labeled t="Sucursal">
             <select className={inputCls} value={branch} onChange={(e) => setBranch(e.target.value)}>
-              {BRANCHES.map((b) => (
-                <option key={b}>{b}</option>
+              {branches.map((b) => (
+                <option key={b.id}>{b.name}</option>
               ))}
             </select>
           </Labeled>

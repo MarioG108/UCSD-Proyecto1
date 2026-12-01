@@ -295,3 +295,27 @@ revoke execute on function public.app_login(text,text), public.app_session(uuid)
   public.app_list_users(uuid), public.app_save_user(uuid,bigint,text,text,text,text,boolean) from public;
 grant execute on function public.app_login(text,text), public.app_session(uuid), public.app_logout(uuid),
   public.app_list_users(uuid), public.app_save_user(uuid,bigint,text,text,text,text,boolean) to anon;
+
+-- ===== Catálogo de sucursales =====
+create table public.branches (
+  id bigint generated always as identity primary key,
+  name text not null unique check (trim(name) <> ''),
+  address text not null default '',
+  phone text not null default '',
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.branches enable row level security;
+create policy "mvp anon select branches" on public.branches for select to anon using (true);
+create policy "mvp anon insert branches" on public.branches for insert to anon with check (true);
+create policy "mvp anon update branches" on public.branches for update to anon using (true) with check (true);
+revoke all on public.branches from anon, authenticated;
+grant select, insert, update on public.branches to anon;
+insert into public.branches (name)
+select unnest(array['Sucursal Churchill','Sucursal Luperón','Sucursal San Isidro','Sucursal Villa Mella'])
+union select branch from public.dispatch_orders;
+-- Renombrar una sucursal actualiza sus despachos.
+alter table public.dispatch_orders
+  add constraint dispatch_orders_branch_fkey foreign key (branch)
+  references public.branches(name) on update cascade;
+create index dispatch_orders_branch_idx on public.dispatch_orders(branch);

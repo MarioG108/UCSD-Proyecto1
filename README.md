@@ -17,12 +17,13 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 ## Funcionalidades
 
 - **Login** con dos roles, validado en la base de datos (sesión de 7 días).
-- **Usuarios** (admin): crear, editar, cambiar contraseña y desactivar cuentas.
-- **Dashboard:** 4 KPIs calculados desde la base de datos y filtrados por sucursal (la puntualidad es un valor referencial), monitor con filtros (sucursal, categoría, estado), búsqueda (`Ctrl + K`) y paginación.
+- **Usuarios** (en Mantenimiento): crear, editar, cambiar contraseña y desactivar cuentas.
+- **Dashboard** (solo admin): 4 KPIs calculados desde la base de datos y filtrados por sucursal (la puntualidad es un valor referencial), gráficos por estado, sucursal, cuadrilla y tipo de novedad, y **exportación a Excel**.
+- **Despachos:** monitor con filtros (sucursal, categoría, cuadrilla, estado), búsqueda (`Ctrl + K`) y paginación.
 - **Expediente POD:** datos del destinatario y cuadrilla, ubicación, evidencia fotográfica y firma digital. La evidencia, la firma y la descarga del **vale en PDF** solo están disponibles cuando la orden está *Entregado conforme*.
 - **Despachos:** creación con sugerencias de artículos por categoría (admin) y avance de estado: En preparación → Asignado a ruta → En camino → En punto de entrega → Entregado conforme.
 - **Novedades:** reporte (con confirmación al cerrar el popup fuera del formulario) y resolución (admin).
-- **Mantenimiento** (admin): catálogos de transportistas (cuadrillas) y materiales; se desactivan, no se borran.
+- **Mantenimiento** (admin): transportistas (cuadrillas), materiales, sucursales y usuarios; se desactivan, no se borran.
 - **Datos de entrega** (admin): corrección de cliente, cédula, teléfono, dirección, referencia y receptor mientras la orden no se haya entregado, con historial de cambios. La dirección pertenece al despacho, no al cliente.
 - **Vistas:** Rutas Activas, Cuadrillas, Novedades y POD.
 - **Notificaciones** (campana) y **tutoriales guiados** por pantalla ([Driver.js](https://driverjs.com)), cuyo estado «ya visto» se guarda en el dispositivo (`localStorage`, claves `ls_tour_*`).
@@ -32,7 +33,7 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 - [TanStack Start](https://tanstack.com/start) + React 19 + TypeScript, desplegado en Vercel
 - Tailwind CSS 4 y componentes shadcn/ui
 - [Supabase](https://supabase.com) (Postgres) con `@supabase/supabase-js`, y TanStack Query para los datos
-- `jspdf` (vale POD en PDF) y `driver.js` (tutoriales)
+- `write-excel-file` (exportación a Excel), `jspdf` (vale POD en PDF) y `driver.js` (tutoriales)
 - Vitest para pruebas
 
 ## Puesta en marcha
@@ -60,7 +61,7 @@ bun run dev            # o: npm run dev  → http://localhost:5173
 
 ### Base de datos
 
-Tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD), `novelties` (incidencias), `carriers`, `materials` y `order_changes` (auditoría). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
+Tablas en el esquema `public`: `dispatch_orders` (despachos, con los datos del POD), `novelties` (incidencias), `carriers`, `materials`, `branches` y `order_changes` (auditoría). El esquema completo con RLS y políticas está en [`docs/schema.sql`](docs/schema.sql): ejecútelo en el SQL Editor de un proyecto Supabase nuevo. No incluye datos de ejemplo.
 
 ## Scripts
 

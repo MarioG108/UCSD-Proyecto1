@@ -1,7 +1,7 @@
 import type { DriveStep } from "driver.js";
 
 export type TourView =
-  "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance" | "users";
+  "dashboard" | "monitor" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
 
 type Status = "completed" | "skipped";
 const key = (v: TourView) => `ls_tour_${v}`;
@@ -37,10 +37,32 @@ const sel = (name: string) => `[data-tour="${name}"]`;
 const STEPS: Record<TourView, DriveStep[]> = {
   dashboard: [
     {
+      element: sel("kpis"),
+      popover: {
+        title: "Indicadores (KPIs)",
+        description:
+          "Puntualidad, éxito en primer intento, despachos en ruta y novedades abiertas.",
+      },
+    },
+    {
+      element: sel("branch"),
+      popover: { title: "Sucursal", description: "Filtra los indicadores por sucursal." },
+    },
+    {
+      element: sel("charts"),
+      popover: {
+        title: "Gráficos",
+        description:
+          "Despachos por estado, sucursal y cuadrilla. Con «Exportar a Excel» los descargas.",
+      },
+    },
+  ],
+  monitor: [
+    {
       element: sel("nav"),
       popover: {
         title: "Menú de navegación",
-        description: "Cambia entre Dashboard, Rutas Activas, Cuadrillas, Novedades y POD.",
+        description: "Cambia entre Despachos, Rutas Activas, Cuadrillas, Novedades y POD.",
       },
     },
     {
@@ -54,7 +76,7 @@ const STEPS: Record<TourView, DriveStep[]> = {
       element: sel("branch"),
       popover: {
         title: "Sucursal",
-        description: "Filtra los indicadores y el monitor por sucursal.",
+        description: "Filtra el monitor por sucursal.",
       },
     },
     {
@@ -69,14 +91,6 @@ const STEPS: Record<TourView, DriveStep[]> = {
       popover: {
         title: "Tu perfil",
         description: "Consulta tu rol, vuelve a ver los tutoriales o cierra sesión.",
-      },
-    },
-    {
-      element: sel("kpis"),
-      popover: {
-        title: "Indicadores (KPIs)",
-        description:
-          "Puntualidad, éxito en primer intento, despachos en ruta y novedades abiertas.",
       },
     },
     {
@@ -142,7 +156,10 @@ const STEPS: Record<TourView, DriveStep[]> = {
   maintenance: [
     {
       element: sel("view-title"),
-      popover: { title: "Mantenimiento", description: "Administra transportistas y materiales." },
+      popover: {
+        title: "Mantenimiento",
+        description: "Administra transportistas, materiales, sucursales y usuarios.",
+      },
     },
     {
       element: sel("view-content"),
@@ -150,19 +167,6 @@ const STEPS: Record<TourView, DriveStep[]> = {
         title: "Catálogos",
         description:
           "Crea, edita o desactiva registros. Los desactivados no se ofrecen en despachos nuevos.",
-      },
-    },
-  ],
-  users: [
-    {
-      element: sel("view-title"),
-      popover: { title: "Usuarios", description: "Crea y edita las cuentas de acceso." },
-    },
-    {
-      element: sel("view-content"),
-      popover: {
-        title: "Cuentas",
-        description: "Cambia nombre, rol o contraseña, y desactiva las que ya no se usan.",
       },
     },
   ],
