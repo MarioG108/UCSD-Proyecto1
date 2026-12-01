@@ -164,3 +164,134 @@ begin
 end $$;
 revoke execute on function public.update_delivery_data(text,text,text,text,text,text,text,text,text) from public;
 grant execute on function public.update_delivery_data(text,text,text,text,text,text,text,text,text) to anon;
+
+-- ===== Módulo de usuarios =====
+-- Módulo de usuarios: tablas privadas, sesiones y funciones de acceso.
+-- Solo agrega objetos; no modifica ni borra datos existentes.
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- Esquema no expuesto por la Data API: el navegador no puede leer estas tablas.
+create schema if not exists app_private;
+revoke all on schema app_private from public, anon, authenticated;
+
+create table app_private.users (
+  id bigint generated always as identity primary key,
+  username text not null unique check (username ~ '^[a-z0-9._-]{3,30}$'),
+  full_name text not null default '',
+  role text not null check (role in ('admin','user')),
+  password_hash text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table app_private.sessions (
+  token uuid primary key default gen_random_uuid(),
+  user_id bigint not null references app_private.users(id) on delete cascade,
+  expires_at timestamptz not null default now() + interval '7 days'
+);
+create index sessions_user_id_idx on app_private.sessions(user_id);
+alter table app_private.users enable row level security;
+alter table app_private.sessions enable row level security;
+
+-- Cuentas de demostración.
+insert into app_private.users (username, full_name, role, password_hash) values
+('admin','Administrador','admin', extensions.crypt('admin', extensions.gen_salt('bf'))),
+('user','Usuario','user', extensions.crypt('user', extensions.gen_salt('bf')));
+
+create function app_private.session_user_row(p_token uuid) returns app_private.users
+language sql stable set search_path = '' as $$
+  select u.* from app_private.sessions s join app_private.users u on u.id = s.user_id
+  where s.token = p_token and s.expires_at > now() and u.active
+$$;
+
+create function app_private.require_admin(p_token uuid) returns bigint
+language plpgsql set search_path = '' as $$
+declare u app_private.users;
+begin
+  u := app_private.session_user_row(p_token);
+  if u.id is null or u.role <> 'admin' then
+    raise exception 'Sesión sin permisos de administrador. Vuelva a iniciar sesión.';
+  end if;
+  return u.id;
+end $$;
+
+-- Funciones SECURITY DEFINER: única puerta a las tablas privadas; cada una valida.
+create function public.app_login(p_username text, p_password text)
+returns table (token uuid, username text, full_name text, role text)
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_column
+declare u app_private.users; t uuid;
+begin
+  select * into u from app_private.users x
+  where x.username = lower(trim(p_username)) and x.active
+    and x.password_hash = extensions.crypt(p_password, x.password_hash);
+  if u.id is null then return; end if;
+  delete from app_private.sessions s where s.expires_at <= now();
+  insert into app_private.sessions (user_id) values (u.id) returning sessions.token into t;
+  return query select t, u.username, u.full_name, u.role;
+end $$;
+
+create function public.app_session(p_token uuid)
+returns table (username text, full_name text, role text)
+language sql security definer set search_path = '' as $$
+  select u.username, u.full_name, u.role from app_private.session_user_row(p_token) u
+  where u.id is not null
+$$;
+
+create function public.app_logout(p_token uuid) returns void
+language sql security definer set search_path = '' as $$
+  delete from app_private.sessions where token = p_token
+$$;
+
+create function public.app_list_users(p_token uuid)
+returns table (id bigint, username text, full_name text, role text, active boolean)
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_column
+begin
+  perform app_private.require_admin(p_token);
+  return query select u.id, u.username, u.full_name, u.role, u.active
+    from app_private.users u order by u.username;
+end $$;
+
+create function public.app_save_user(
+  p_token uuid, p_id bigint, p_username text, p_full_name text,
+  p_role text, p_password text, p_active boolean
+) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me bigint; pass text := nullif(p_password, '');
+begin
+  me := app_private.require_admin(p_token);
+  if lower(trim(p_username)) !~ '^[a-z0-9._-]{3,30}$' then
+    raise exception 'Usuario: 3 a 30 caracteres (letras, números, punto, guion).';
+  end if;
+  if pass is not null and length(pass) < 4 then
+    raise exception 'La contraseña debe tener al menos 4 caracteres.';
+  end if;
+  if p_id is null then
+    if pass is null then raise exception 'La contraseña es obligatoria.'; end if;
+    insert into app_private.users (username, full_name, role, password_hash, active)
+    values (lower(trim(p_username)), trim(p_full_name), p_role,
+            extensions.crypt(pass, extensions.gen_salt('bf')), p_active);
+  else
+    if p_id = me and (p_role <> 'admin' or not p_active) then
+      raise exception 'No puede desactivarse ni quitarse el rol de administrador a sí mismo.';
+    end if;
+    update app_private.users u set
+      username = lower(trim(p_username)), full_name = trim(p_full_name), role = p_role,
+      active = p_active, updated_at = now(),
+      password_hash = case when pass is null then u.password_hash
+                      else extensions.crypt(pass, extensions.gen_salt('bf')) end
+    where u.id = p_id;
+    if not found then raise exception 'Usuario no encontrado.'; end if;
+    -- Cambiar contraseña o desactivar cierra las sesiones abiertas de esa cuenta.
+    if p_id <> me and (pass is not null or not p_active) then
+      delete from app_private.sessions s where s.user_id = p_id;
+    end if;
+  end if;
+end $$;
+
+revoke execute on function public.app_login(text,text), public.app_session(uuid), public.app_logout(uuid),
+  public.app_list_users(uuid), public.app_save_user(uuid,bigint,text,text,text,text,boolean) from public;
+grant execute on function public.app_login(text,text), public.app_session(uuid), public.app_logout(uuid),
+  public.app_list_users(uuid), public.app_save_user(uuid,bigint,text,text,text,text,boolean) to anon;

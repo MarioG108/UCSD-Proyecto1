@@ -16,7 +16,8 @@ MVP web para dar seguimiento a las entregas de mercancía de una división logí
 
 ## Funcionalidades
 
-- **Login** simple con dos roles (sesión recordada en el navegador).
+- **Login** con dos roles, validado en la base de datos (sesión de 7 días).
+- **Usuarios** (admin): crear, editar, cambiar contraseña y desactivar cuentas.
 - **Dashboard:** 4 KPIs calculados desde la base de datos y filtrados por sucursal (la puntualidad es un valor referencial), monitor con filtros (sucursal, categoría, estado), búsqueda (`Ctrl + K`) y paginación.
 - **Expediente POD:** datos del destinatario y cuadrilla, ubicación, evidencia fotográfica y firma digital. La evidencia, la firma y la descarga del **vale en PDF** solo están disponibles cuando la orden está *Entregado conforme*.
 - **Despachos:** creación con sugerencias de artículos por categoría (admin) y avance de estado: En preparación → Asignado a ruta → En camino → En punto de entrega → Entregado conforme.
@@ -80,7 +81,7 @@ src/
   components/app/         # Login, Monitor (KPIs, tabla, modales), Pod, Views, shared
   components/ui/          # Componentes shadcn/ui
   lib/
-    auth.ts               # Login de demostración y sesión
+    auth.ts               # Login contra la base y sesión
     db.ts                 # Consultas y mutaciones (TanStack Query + Supabase)
     supabase.ts           # Cliente de Supabase
     pod-pdf.ts            # Generación del vale POD en PDF
@@ -94,7 +95,7 @@ docs/
 
 Este MVP no está listo para datos reales:
 
-- **Login:** `admin/admin` y `user/user` se validan en el navegador. Migrar a **Supabase Auth** con roles en `app_metadata`.
+- **Login:** cambiar las contraseñas de `admin/admin` y `user/user`. El login propio (tabla privada con bcrypt) no limita intentos; para producción migrar a **Supabase Auth** con roles en `app_metadata`.
 - **RLS:** las políticas actuales dan acceso total al rol `anon` (cualquiera con la clave pública puede leer y modificar las tablas). Reemplazarlas por políticas basadas en `auth.uid()` y roles.
 - **Datos:** órdenes, clientes, teléfono (`809-220-1111`), ubicación, foto y firma son de ejemplo; el indicador de puntualidad es referencial.
 

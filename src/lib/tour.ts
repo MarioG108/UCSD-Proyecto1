@@ -1,6 +1,7 @@
 import type { DriveStep } from "driver.js";
 
-export type TourView = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
+export type TourView =
+  "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance" | "users";
 
 type Status = "completed" | "skipped";
 const key = (v: TourView) => `ls_tour_${v}`;
@@ -149,6 +150,19 @@ const STEPS: Record<TourView, DriveStep[]> = {
         title: "Catálogos",
         description:
           "Crea, edita o desactiva registros. Los desactivados no se ofrecen en despachos nuevos.",
+      },
+    },
+  ],
+  users: [
+    {
+      element: sel("view-title"),
+      popover: { title: "Usuarios", description: "Crea y edita las cuentas de acceso." },
+    },
+    {
+      element: sel("view-content"),
+      popover: {
+        title: "Cuentas",
+        description: "Cambia nombre, rol o contraseña, y desactiva las que ya no se usan.",
       },
     },
   ],

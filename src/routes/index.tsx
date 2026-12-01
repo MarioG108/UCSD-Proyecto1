@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
-import { useSession, type Role } from "@/lib/auth";
+import { useSession, type Session } from "@/lib/auth";
 import { resetTours, runTour } from "@/lib/tour";
 import { useNovelties, useOrders } from "@/lib/db";
 import { Avatar, Icon, LOGO } from "@/components/app/shared";
@@ -10,6 +10,7 @@ import { Login } from "@/components/app/Login";
 import { ALL_BRANCHES, BRANCHES, KpiRow, Monitor } from "@/components/app/Monitor";
 import { PodPanel } from "@/components/app/Pod";
 import { MaintenanceView } from "@/components/app/Maintenance";
+import { UsersView } from "@/components/app/Users";
 import { CrewsView, NoveltiesView, PodListView, RoutesView } from "@/components/app/Views";
 
 export const Route = createFileRoute("/")({
@@ -40,7 +41,7 @@ const OTD_BY_BRANCH: Record<string, number> = {
   "Sucursal Villa Mella": 92.2,
 };
 
-type View = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance";
+type View = "dashboard" | "routes" | "crews" | "novelties" | "pod" | "maintenance" | "users";
 const NAV: { view: View; icon: string; label: string }[] = [
   { view: "dashboard", icon: "dashboard", label: "Dashboard (Overview)" },
   { view: "routes", icon: "local_shipping", label: "Rutas Activas" },
@@ -48,6 +49,7 @@ const NAV: { view: View; icon: string; label: string }[] = [
   { view: "novelties", icon: "warning", label: "Novedades" },
   { view: "pod", icon: "fact_check", label: "Proof of Delivery (POD)" },
   { view: "maintenance", icon: "settings", label: "Mantenimiento" },
+  { view: "users", icon: "manage_accounts", label: "Usuarios" },
 ];
 
 function App() {
@@ -56,24 +58,13 @@ function App() {
   return (
     <>
       <Toaster richColors position="top-right" />
-      {session ? (
-        <Shell username={session.username} role={session.role} onLogout={logout} />
-      ) : (
-        <Login onLogin={login} />
-      )}
+      {session ? <Shell session={session} onLogout={logout} /> : <Login onLogin={login} />}
     </>
   );
 }
 
-function Shell({
-  username,
-  role,
-  onLogout,
-}: {
-  username: string;
-  role: Role;
-  onLogout: () => void;
-}) {
+function Shell({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const { username, role } = session;
   const qc = useQueryClient();
   const orders = useOrders();
   const novelties = useNovelties();
@@ -169,7 +160,9 @@ function Shell({
             <div className="truncate text-[13px] font-semibold">Grupo Ramos C. por A.</div>
           </div>
           <nav data-tour="nav" className="flex flex-col gap-1 p-3">
-            {NAV.filter((n) => role === "admin" || n.view !== "maintenance").map((n) => {
+            {NAV.filter(
+              (n) => role === "admin" || (n.view !== "maintenance" && n.view !== "users"),
+            ).map((n) => {
               const active = view === n.view;
               const badge = n.view === "novelties" ? openNov.length : 0;
               return (
@@ -455,6 +448,7 @@ function Shell({
             />
           )}
           {view === "maintenance" && role === "admin" && <MaintenanceView query={query} />}
+          {view === "users" && role === "admin" && <UsersView session={session} query={query} />}
           {!orders.isLoading && view === "pod" && (
             <PodListView orders={list} query={query} onOpen={openOrder} />
           )}
